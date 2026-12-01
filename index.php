@@ -1,3 +1,4 @@
+
 <?php
 session_start();
 require_once "config.php";
@@ -5,22 +6,56 @@ require_once "config.php";
 $message = "";
 $messageType = "";
 
-if (isset($_SESSION['user_id'])) {
-    header("Location: dashboard.php");
-    exit();
+/*
+|--------------------------------------------------------------------------
+| REDIRECT LOGGED-IN USERS BASED ON ROLE
+|--------------------------------------------------------------------------
+*/
+function redirectByRole($role) {
+    $role = strtolower(trim($role));
+
+    if ($role === "admin" || $role === "administrator") {
+        header("Location: admin.php");
+        exit();
+    } elseif ($role === "pharmacist") {
+        header("Location: pharmacist.php");
+        exit();
+    } else {
+        header("Location: dashboard.php");
+        exit();
+    }
 }
 
+/*
+|--------------------------------------------------------------------------
+| IF ALREADY LOGGED IN
+|--------------------------------------------------------------------------
+*/
+if (isset($_SESSION['user_id'])) {
+    redirectByRole($_SESSION['role'] ?? '');
+}
+
+/*
+|--------------------------------------------------------------------------
+| LOGIN AND REGISTER
+|--------------------------------------------------------------------------
+*/
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    // LOGIN
+    /*
+    |--------------------------------------------------------------------------
+    | LOGIN
+    |--------------------------------------------------------------------------
+    */
     if (isset($_POST['login'])) {
 
-        $email = trim($_POST['loginEmail']);
-        $password = $_POST['loginPassword'];
+        $email = trim($_POST['loginEmail'] ?? '');
+        $password = $_POST['loginPassword'] ?? '';
 
         $stmt = $conn->prepare(
             "SELECT id, full_name, email, role, password
-             FROM users WHERE email = ?"
+             FROM users
+             WHERE email = ?"
         );
 
         $stmt->bind_param("s", $email);
@@ -41,15 +76,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $_SESSION['email'] = $user['email'];
                 $_SESSION['role'] = $user['role'];
 
-                header("Location: dashboard.php");
-                exit();
+                // REDIRECT BASED ON USER ROLE
+                redirectByRole($user['role']);
 
             } else {
+
                 $message = "Incorrect email or password.";
                 $messageType = "error";
             }
 
         } else {
+
             $message = "Incorrect email or password.";
             $messageType = "error";
         }
@@ -57,14 +94,18 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $stmt->close();
     }
 
-    // REGISTER
+    /*
+    |--------------------------------------------------------------------------
+    | REGISTER
+    |--------------------------------------------------------------------------
+    */
     if (isset($_POST['register'])) {
 
-        $fullName = trim($_POST['fullName']);
-        $email = trim($_POST['registerEmail']);
-        $role = $_POST['userRole'];
-        $password = $_POST['registerPassword'];
-        $confirmPassword = $_POST['confirmPassword'];
+        $fullName = trim($_POST['fullName'] ?? '');
+        $email = trim($_POST['registerEmail'] ?? '');
+        $role = $_POST['userRole'] ?? '';
+        $password = $_POST['registerPassword'] ?? '';
+        $confirmPassword = $_POST['confirmPassword'] ?? '';
 
         $allowedRoles = [
             "Pharmacist",
@@ -77,6 +118,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $email === "" ||
             !filter_var($email, FILTER_VALIDATE_EMAIL)
         ) {
+
             $message = "Please enter valid information.";
             $messageType = "error";
 
